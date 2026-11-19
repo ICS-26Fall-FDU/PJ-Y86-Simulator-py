@@ -9,19 +9,6 @@ import pprint
 def main():
     args = parse_args()
     os.makedirs('temp_answer', exist_ok=True)
-    
-    
-    for filename in os.listdir('test'):
-        testname = filename.split('.')[0]
-        try:
-            subprocess.run(
-                args.bin.split(" "), 
-                stdin=open(f"test/{filename}"), 
-                stdout=open(f"temp_answer/{testname}.json", 'w'), 
-                timeout=2 
-            )
-        except Exception as e:
-            print(f"Execution failed on {filename}: {e}")
 
     def try_read(file):
         try:
@@ -29,9 +16,30 @@ def main():
                 return json.load(f)
         except:
             pass
-            
-    
-    res = {file: try_read(f"temp_answer/{file}") for file in os.listdir('temp_answer')}
+
+    res = {}
+    for filename in os.listdir('test'):
+        testname = filename.split('.')[0]
+        output_name = f"{testname}.json"
+        output_path = f"temp_answer/{output_name}"
+        try:
+            with open(f"test/{filename}") as source, open(output_path, 'w') as output:
+                subprocess.run(
+                    args.bin.split(" "),
+                    stdin=source,
+                    stdout=output,
+                    timeout=2,
+                    check=True,
+                )
+        except subprocess.TimeoutExpired:
+            print(f"[FAIL] {filename}: timed out after 2 seconds")
+        except subprocess.CalledProcessError as e:
+            print(f"[FAIL] {filename}: simulator exited with code {e.returncode}")
+        except OSError as e:
+            print(f"[FAIL] {filename}: {e}")
+        else:
+            res[output_name] = try_read(output_path)
+
     answer = {file: try_read(f"answer/{file}") for file in os.listdir('answer')}
 
     if not args.save_mid:
